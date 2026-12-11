@@ -31,15 +31,18 @@ def nouvelle_partie():
     """Remet tout à zéro et renvoie l'état initial du niveau."""
     joueur = pygame.Rect(DEPART[0], DEPART[1], 50, 50)
     croquettes = [pygame.Rect(x, y, 20, 20) for x, y in POSITIONS_CROQUETTES]
-    # Ennemi : un rectangle qui patrouille sur le sol
-    ennemi = pygame.Rect(400, 510, 40, 40)
-    return joueur, croquettes, ennemi
+    ennemis = [
+        # Ennemi 1 : patrouille sur le sol
+        {"rect": pygame.Rect(400, 510, 40, 40), "vitesse": 2, "min": 250, "max": 700},
+        # Ennemi 2 : patrouille sur la plateforme (450, 350, 150 de large)
+        {"rect": pygame.Rect(480, 310, 40, 40), "vitesse": 2, "min": 450, "max": 600},
+    ]
+    return joueur, croquettes, ennemis
 
 
-uka, croquettes, ennemi = nouvelle_partie()
+uka, croquettes, ennemis = nouvelle_partie()
 vitesse_y = 0
 au_sol = False
-vitesse_ennemi = 2
 score = 0
 etat = "jeu"   # "jeu", "gagne" ou "perdu"
 
@@ -50,14 +53,14 @@ while running:
         if event.type == pygame.QUIT:
             running = False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-            uka, croquettes, ennemi = nouvelle_partie()
+            uka, croquettes, ennemis = nouvelle_partie()
             vitesse_y = 0
             score = 0
             etat = "jeu"
 
     touches = pygame.key.get_pressed()
 
-    # 2. MISE À JOUR (seulement si la partie est en cours)
+        # 2. MISE À JOUR (seulement si la partie est en cours)
     if etat == "jeu":
         # --- Horizontal ---
         dx = 0
@@ -93,10 +96,13 @@ while running:
                     uka.top = p.bottom
                 vitesse_y = 0
 
-        # --- Ennemi : va-et-vient sur le sol ---
-        ennemi.x += vitesse_ennemi
-        if ennemi.left < 250 or ennemi.right > 700:
-            vitesse_ennemi = -vitesse_ennemi
+        # --- Ennemis : patrouille + collision avec Uka ---
+        for e in ennemis:
+            e["rect"].x += e["vitesse"]
+            if e["rect"].left < e["min"] or e["rect"].right > e["max"]:
+                e["vitesse"] = -e["vitesse"]
+            if uka.colliderect(e["rect"]):
+                etat = "perdu"
 
         # --- Croquettes : on garde seulement celles qu'on n'a pas touchées ---
         restantes = []
@@ -106,10 +112,6 @@ while running:
             else:
                 restantes.append(c)
         croquettes = restantes
-
-        # --- Collision avec l'ennemi ---
-        if uka.colliderect(ennemi):
-            etat = "perdu"
 
         # --- Sortie : ouverte seulement quand toutes les croquettes sont prises ---
         if len(croquettes) == 0 and uka.colliderect(SORTIE):
@@ -123,7 +125,8 @@ while running:
         pygame.draw.rect(screen, (230, 200, 80), c)
     couleur_sortie = (80, 200, 255) if len(croquettes) == 0 else (80, 80, 100)
     pygame.draw.rect(screen, couleur_sortie, SORTIE)
-    pygame.draw.rect(screen, (200, 60, 60), ennemi)
+    for e in ennemis:
+        pygame.draw.rect(screen, (200, 60, 60), e["rect"])
     pygame.draw.rect(screen, (255, 160, 60), uka)
 
     texte = police.render(f"Croquettes : {score}", True, (255, 255, 255))
